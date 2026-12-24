@@ -241,6 +241,129 @@ test('a grouped button takes the position of its earliest workspace window', () 
   assert.match(buttons[1].className, /focused/);
 });
 
+test('native and external buttons interleave by placement', () => {
+  const buttons = [];
+  const taskbarApps = {
+    set innerHTML(value) {
+      buttons.length = 0;
+    },
+    appendChild(button) {
+      buttons.push(button);
+    },
+  };
+  const taskbar = { appendChild() {}, getClientRects: () => [{}] };
+  const document = {
+    querySelector(selector) {
+      if (selector === '.xp-taskbar') return taskbar;
+      if (selector === '.taskbar-apps') return taskbarApps;
+      return null;
+    },
+    querySelectorAll() { return []; },
+    createElement() {
+      return {
+        children: [],
+        listeners: new Map(),
+        dataset: {},
+        addEventListener() {},
+        appendChild(child) { this.children.push(child); },
+        setAttribute() {},
+      };
+    },
+    addEventListener() {},
+  };
+  const window = {
+    axtml: { call() { return Promise.resolve(); } },
+    addEventListener() {},
+  };
+  const context = vm.createContext({
+    document,
+    window,
+    XPWindowManager: { windows: [], focusedWindowId: null },
+  });
+
+  vm.runInContext(readFileSync(require.resolve('../js/shell-sync.js'), 'utf8'), context);
+  window.XPShellSync.init();
+  window.XPShellSync.addNativeWindow({
+    id: '7',
+    title: 'Internet Explorer',
+    icon: 'ie.png',
+    app: 'ie',
+    taskbarGroup: 'ie',
+  });
+  window.XPShellSync.setNativePlacements([
+    { id: '7', workspaceIndex: 1, x: 900, y: 40 },
+  ]);
+  window.XPShellSync.setExternalWindows([
+    { id: 'w1', groupId: 'terminal', appName: 'Terminal', title: 'Shell', icon: '', workspaceIndex: 0, x: 0, y: 0 },
+    { id: 'w2', groupId: 'browser', appName: 'Browser', title: 'Web', icon: '', workspaceIndex: 1, x: 100, y: 20 },
+  ]);
+
+  assert.deepEqual(
+    buttons.map(button => button.dataset.groupId),
+    ['terminal', 'browser', 'ie'],
+  );
+});
+
+test('windows without placement keep their previous order', () => {
+  const buttons = [];
+  const taskbarApps = {
+    set innerHTML(value) {
+      buttons.length = 0;
+    },
+    appendChild(button) {
+      buttons.push(button);
+    },
+  };
+  const taskbar = { appendChild() {}, getClientRects: () => [{}] };
+  const document = {
+    querySelector(selector) {
+      if (selector === '.xp-taskbar') return taskbar;
+      if (selector === '.taskbar-apps') return taskbarApps;
+      return null;
+    },
+    querySelectorAll() { return []; },
+    createElement() {
+      return {
+        children: [],
+        listeners: new Map(),
+        dataset: {},
+        addEventListener() {},
+        appendChild(child) { this.children.push(child); },
+        setAttribute() {},
+      };
+    },
+    addEventListener() {},
+  };
+  const window = {
+    axtml: { call() { return Promise.resolve(); } },
+    addEventListener() {},
+  };
+  const windowManager = {
+    windows: [
+      { id: 1, title: 'Notepad', icon: 'n.png', showInTaskbar: true, taskbarGroup: 'notepad' },
+      { id: 2, title: 'Paint', icon: 'p.png', showInTaskbar: true, taskbarGroup: 'paint' },
+    ],
+    focusedWindowId: 1,
+  };
+  const context = vm.createContext({
+    document,
+    window,
+    XPWindowManager: windowManager,
+  });
+
+  vm.runInContext(readFileSync(require.resolve('../js/shell-sync.js'), 'utf8'), context);
+  window.XPShellSync.init();
+  window.XPShellSync.setExternalWindows([
+    { id: 'w1', groupId: 'term', appName: 'Term', title: 'T', icon: '' },
+    { id: 'w2', groupId: 'web', appName: 'Web', title: 'W', icon: '' },
+  ]);
+
+  assert.deepEqual(
+    buttons.map(button => button.dataset.groupId),
+    ['notepad', 'paint', 'term', 'web'],
+  );
+});
+
 test('XP-managed taskbar windows keep their minimize behavior', () => {
   const buttons = [];
   const taskbarApps = {
