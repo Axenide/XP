@@ -149,7 +149,7 @@ const XPAxctlTaskbar = {
 
     if (socketId === String(this.subscriptionSocketId)) {
       if (Array.isArray(message?.state?.windows)) {
-        this.updateWindows(message.state.windows);
+        this.updateWindows(message.state.windows, message.state.workspaces);
       }
       const tray = window.XPAxctlTray;
       if (message?.method === 'Event.TrayChanged' && Array.isArray(message.params?.items)) {
@@ -353,8 +353,13 @@ const XPAxctlTaskbar = {
     return `data:${mime};base64,${result.stdout}`;
   },
 
-  async updateWindows(windows) {
+  async updateWindows(windows, workspaces = []) {
     const generation = ++this.stateGeneration;
+    const workspaceOrder = new Map();
+    (Array.isArray(workspaces) ? workspaces : []).forEach((workspace, index) => {
+      const id = String(workspace?.id ?? '');
+      if (id && !workspaceOrder.has(id)) workspaceOrder.set(id, index);
+    });
     const external = windows.filter(
       windowData => windowData?.id !== undefined && !this.isInternalWindow(windowData),
     );
@@ -371,6 +376,7 @@ const XPAxctlTaskbar = {
           id,
           appId,
           groupId,
+          workspaceId: String(windowData.workspace_id || ''),
           appName: application.name || windowData.title || appId || 'Application',
           title: String(windowData.title || application.name || appId || 'Application'),
           icon: application.icon || this.fallbackIcon,
@@ -378,6 +384,11 @@ const XPAxctlTaskbar = {
         };
       }),
     );
+    normalized.sort((first, second) => {
+      const firstIndex = workspaceOrder.get(first.workspaceId) ?? Number.POSITIVE_INFINITY;
+      const secondIndex = workspaceOrder.get(second.workspaceId) ?? Number.POSITIVE_INFINITY;
+      return firstIndex === secondIndex ? 0 : firstIndex - secondIndex;
+    });
 
     if (generation !== this.stateGeneration) return;
     this.windows = normalized;
