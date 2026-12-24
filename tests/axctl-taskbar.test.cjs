@@ -355,6 +355,72 @@ test('windows without reported geometry keep their relative order at the origin'
   );
 });
 
+test('native XP windows are matched to axctl windows and excluded from externals', async () => {
+  const adapterState = setup();
+  const placements = [];
+  adapterState.window.XPShellSync.nativeWindows = new Map([
+    ['5', { id: '5', title: 'Internet Explorer', app: 'ie' }],
+    ['6', { id: '6', title: 'Untitled - Notepad', app: 'notepad' }],
+  ]);
+  adapterState.window.XPShellSync.setNativePlacements = value => placements.push(value);
+  adapterState.adapter.resolveApplication = async identity => ({
+    id: `${identity}.desktop`,
+    name: identity,
+    icon: 'app-icon',
+  });
+
+  await adapterState.adapter.updateWindows(
+    [
+      { id: '0xAAA', app_id: 'dev.axtml.ie', title: 'Internet Explorer', workspace_id: 'ws-2', x: 900, y: 40 },
+      { id: '0xBBB', app_id: 'org.example.term', title: 'Term', workspace_id: 'ws-1', x: 10, y: 10 },
+      { id: '0xCCC', app_id: 'dev.axtml.paint', title: 'Untitled - Paint', workspace_id: 'ws-1', x: 30, y: 30 },
+    ],
+    [{ id: 'ws-1' }, { id: 'ws-2' }],
+  );
+
+  assert.deepEqual(JSON.parse(JSON.stringify(placements)), [[{
+    id: '5',
+    workspaceId: 'ws-2',
+    workspaceIndex: 1,
+    x: 900,
+    y: 40,
+  }]]);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(adapterState.updates[0].map(windowData => windowData.id))),
+    ['0xBBB', '0xCCC'],
+  );
+});
+
+test('native placement falls back to appId when titles diverge', async () => {
+  const adapterState = setup();
+  const placements = [];
+  adapterState.window.XPShellSync.nativeWindows = new Map([
+    ['7', { id: '7', title: 'Internet Explorer', appId: 'dev.axtml.ie' }],
+  ]);
+  adapterState.window.XPShellSync.setNativePlacements = value => placements.push(value);
+  adapterState.adapter.resolveApplication = async identity => ({
+    id: `${identity}.desktop`,
+    name: identity,
+    icon: 'app-icon',
+  });
+
+  await adapterState.adapter.updateWindows(
+    [
+      { id: '0xDDD', app_id: 'dev.axtml.ie', title: 'Renamed title', workspace_id: 'ws-1', x: 5, y: 6 },
+    ],
+    [{ id: 'ws-1' }],
+  );
+
+  assert.deepEqual(JSON.parse(JSON.stringify(placements)), [[{
+    id: '7',
+    workspaceId: 'ws-1',
+    workspaceIndex: 0,
+    x: 5,
+    y: 6,
+  }]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(adapterState.updates[0])), []);
+});
+
 test('a newer application catalog snapshot supersedes an older request', async () => {
   const adapterState = setup();
   const responses = [];
