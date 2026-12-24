@@ -129,7 +129,6 @@ const XPApps = {
         ...windowOptions,
         id: String(this.pendingNativeWindow.id),
         app: this.pendingNativeWindow.app,
-        appId: `dev.axtml.${String(this.pendingNativeWindow.app).toLowerCase()}`,
         role: this.pendingNativeWindow.role,
       };
       window.axtml.call('createWindow', spec).catch((error) => {

@@ -35,7 +35,7 @@ function setup() {
   return { apps: window.XPApps, calls, nativeSpecs };
 }
 
-test('native windows carry an explicit per-app AXTML appId', () => {
+test('native windows omit appId so AXTML applies the shared body class', () => {
   const { apps, calls, nativeSpecs } = setup();
 
   apps.open('ie');
@@ -43,6 +43,6 @@ test('native windows carry an explicit per-app AXTML appId', () => {
   const createWindow = calls.find(([name]) => name === 'createWindow');
   assert.ok(createWindow);
   assert.equal(createWindow[1].app, 'ie');
-  assert.equal(createWindow[1].appId, 'dev.axtml.ie');
-  assert.equal(nativeSpecs[0].appId, 'dev.axtml.ie');
+  assert.equal(createWindow[1].appId, undefined);
+  assert.equal(nativeSpecs[0].appId, undefined);
 });
