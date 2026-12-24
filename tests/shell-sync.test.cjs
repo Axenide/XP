@@ -186,6 +186,61 @@ test('external application windows share one taskbar button and relay activation
   assert.deepEqual(calls, ['org.example.browser']);
 });
 
+test('a grouped button takes the position of its earliest workspace window', () => {
+  const buttons = [];
+  const taskbarApps = {
+    set innerHTML(value) {
+      buttons.length = 0;
+    },
+    appendChild(button) {
+      buttons.push(button);
+    },
+  };
+  const taskbar = { appendChild() {}, getClientRects: () => [{}] };
+  const document = {
+    querySelector(selector) {
+      if (selector === '.xp-taskbar') return taskbar;
+      if (selector === '.taskbar-apps') return taskbarApps;
+      return null;
+    },
+    querySelectorAll() { return []; },
+    createElement() {
+      return {
+        children: [],
+        listeners: new Map(),
+        dataset: {},
+        addEventListener() {},
+        appendChild(child) { this.children.push(child); },
+        setAttribute() {},
+      };
+    },
+    addEventListener() {},
+  };
+  const window = {
+    axtml: { call() { return Promise.resolve(); } },
+    addEventListener() {},
+  };
+  const context = vm.createContext({
+    document,
+    window,
+    XPWindowManager: { windows: [], focusedWindowId: null },
+  });
+
+  vm.runInContext(readFileSync(require.resolve('../js/shell-sync.js'), 'utf8'), context);
+  window.XPShellSync.init();
+  window.XPShellSync.setExternalWindows([
+    { id: 'w1', groupId: 'browser', appName: 'Browser', title: 'First', icon: '', focused: false },
+    { id: 'w2', groupId: 'browser', appName: 'Browser', title: 'Second', icon: '', focused: false },
+    { id: 'w3', groupId: 'terminal', appName: 'Terminal', title: 'Shell', icon: '', focused: true },
+  ]);
+
+  assert.equal(buttons.length, 2);
+  assert.equal(buttons[0].dataset.groupId, 'browser');
+  assert.equal(buttons[0].children[1].textContent, '2');
+  assert.equal(buttons[1].dataset.groupId, 'terminal');
+  assert.match(buttons[1].className, /focused/);
+});
+
 test('XP-managed taskbar windows keep their minimize behavior', () => {
   const buttons = [];
   const taskbarApps = {
