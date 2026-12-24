@@ -377,6 +377,8 @@ const XPAxctlTaskbar = {
           appId,
           groupId,
           workspaceId: String(windowData.workspace_id || ''),
+          x: Number(windowData.x) || 0,
+          y: Number(windowData.y) || 0,
           appName: application.name || windowData.title || appId || 'Application',
           title: String(windowData.title || application.name || appId || 'Application'),
           icon: application.icon || this.fallbackIcon,
@@ -387,7 +389,9 @@ const XPAxctlTaskbar = {
     normalized.sort((first, second) => {
       const firstIndex = workspaceOrder.get(first.workspaceId) ?? Number.POSITIVE_INFINITY;
       const secondIndex = workspaceOrder.get(second.workspaceId) ?? Number.POSITIVE_INFINITY;
-      return firstIndex === secondIndex ? 0 : firstIndex - secondIndex;
+      if (firstIndex !== secondIndex) return firstIndex - secondIndex;
+      if (first.x !== second.x) return first.x - second.x;
+      return first.y - second.y;
     });
 
     if (generation !== this.stateGeneration) return;
