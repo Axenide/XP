@@ -367,22 +367,38 @@ const XPAxctlTaskbar = {
     const natives = window.XPShellSync?.nativeWindows;
     if (!natives?.values) return { placements, matchedIds };
 
+    const sharedAppId = this.normalizeIdentity(document.body?.dataset?.axWindowClass);
     const pools = new Map();
     for (const windowData of windows) {
-      if (windowData?.id === undefined || this.isInternalWindow(windowData)) continue;
+      if (windowData?.id === undefined) continue;
       const appId = this.normalizeIdentity(windowData.app_id);
-      if (!appId.startsWith('dev.axtml.')) continue;
+      if (appId === 'dev.axtml.dialog' || appId === 'dev.axtml.popup') continue;
+      if (appId !== sharedAppId && !appId.startsWith('dev.axtml.')) continue;
       if (!pools.has(appId)) pools.set(appId, []);
       pools.get(appId).push(windowData);
     }
 
-    for (const entry of natives.values()) {
-      const pool = pools.get(this.nativeWindowAppId(entry));
-      if (!pool?.length) continue;
+    const takeByTitle = (pool, entry) => {
       const titleIndex = pool.findIndex(
         candidate => String(candidate.title || '') === String(entry.title || ''),
       );
-      const candidate = pool.splice(titleIndex < 0 ? 0 : titleIndex, 1)[0];
+      return titleIndex >= 0 ? pool.splice(titleIndex, 1)[0] : null;
+    };
+
+    for (const entry of natives.values()) {
+      const preferredAppId = this.nativeWindowAppId(entry);
+      const preferredPool = preferredAppId ? pools.get(preferredAppId) : null;
+      let candidate = preferredPool?.length ? takeByTitle(preferredPool, entry) : null;
+      if (!candidate) {
+        for (const pool of pools.values()) {
+          candidate = takeByTitle(pool, entry);
+          if (candidate) break;
+        }
+      }
+      if (!candidate && preferredPool?.length && preferredAppId.startsWith('dev.axtml.')) {
+        candidate = preferredPool.splice(0, 1)[0];
+      }
+      if (!candidate) continue;
       const workspaceId = String(candidate.workspace_id || '');
       placements.push({
         id: String(entry.id),
