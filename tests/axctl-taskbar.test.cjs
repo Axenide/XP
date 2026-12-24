@@ -308,6 +308,53 @@ test('external windows are ordered by workspace, unknown workspaces last', async
   );
 });
 
+test('external windows are ordered by x then y within each workspace', async () => {
+  const adapterState = setup();
+  adapterState.adapter.resolveApplication = async identity => ({
+    id: `${identity}.desktop`,
+    name: identity,
+    icon: 'app-icon',
+  });
+
+  await adapterState.adapter.updateWindows(
+    [
+      { id: '1', app_id: 'org.example.one', title: 'One', workspace_id: 'ws-a', x: 300, y: 10 },
+      { id: '2', app_id: 'org.example.two', title: 'Two', workspace_id: 'ws-a', x: 100, y: 500 },
+      { id: '3', app_id: 'org.example.three', title: 'Three', workspace_id: 'ws-a', x: 100, y: 20 },
+      { id: '4', app_id: 'org.example.four', title: 'Four', workspace_id: 'ws-b', x: 9999, y: 9999 },
+    ],
+    [{ id: 'ws-b' }, { id: 'ws-a' }],
+  );
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(adapterState.updates[0].map(windowData => windowData.id))),
+    ['4', '3', '2', '1'],
+  );
+});
+
+test('windows without reported geometry keep their relative order at the origin', async () => {
+  const adapterState = setup();
+  adapterState.adapter.resolveApplication = async identity => ({
+    id: `${identity}.desktop`,
+    name: identity,
+    icon: 'app-icon',
+  });
+
+  await adapterState.adapter.updateWindows(
+    [
+      { id: '1', app_id: 'org.example.one', title: 'One', workspace_id: 'ws-a', x: 50, y: 0 },
+      { id: '2', app_id: 'org.example.two', title: 'Two', workspace_id: 'ws-a' },
+      { id: '3', app_id: 'org.example.three', title: 'Three', workspace_id: 'ws-a' },
+    ],
+    [{ id: 'ws-a' }],
+  );
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(adapterState.updates[0].map(windowData => windowData.id))),
+    ['2', '3', '1'],
+  );
+});
+
 test('a newer application catalog snapshot supersedes an older request', async () => {
   const adapterState = setup();
   const responses = [];
