@@ -353,6 +353,49 @@ const XPAxctlTaskbar = {
     return `data:${mime};base64,${result.stdout}`;
   },
 
+  nativeWindowAppId(entry) {
+    const appId = this.normalizeIdentity(entry?.appId);
+    if (appId) return appId;
+    const app = this.normalizeIdentity(entry?.app);
+    if (!app) return '';
+    return `dev.axtml.${app.replace(/[^a-z0-9.-]/g, '-')}`;
+  },
+
+  matchNativePlacements(windows, workspaceOrder) {
+    const placements = [];
+    const matchedIds = new Set();
+    const natives = window.XPShellSync?.nativeWindows;
+    if (!natives?.values) return { placements, matchedIds };
+
+    const pools = new Map();
+    for (const windowData of windows) {
+      if (windowData?.id === undefined || this.isInternalWindow(windowData)) continue;
+      const appId = this.normalizeIdentity(windowData.app_id);
+      if (!appId.startsWith('dev.axtml.')) continue;
+      if (!pools.has(appId)) pools.set(appId, []);
+      pools.get(appId).push(windowData);
+    }
+
+    for (const entry of natives.values()) {
+      const pool = pools.get(this.nativeWindowAppId(entry));
+      if (!pool?.length) continue;
+      const titleIndex = pool.findIndex(
+        candidate => String(candidate.title || '') === String(entry.title || ''),
+      );
+      const candidate = pool.splice(titleIndex < 0 ? 0 : titleIndex, 1)[0];
+      const workspaceId = String(candidate.workspace_id || '');
+      placements.push({
+        id: String(entry.id),
+        workspaceId,
+        workspaceIndex: workspaceOrder.get(workspaceId),
+        x: Number(candidate.x) || 0,
+        y: Number(candidate.y) || 0,
+      });
+      matchedIds.add(String(candidate.id));
+    }
+    return { placements, matchedIds };
+  },
+
   async updateWindows(windows, workspaces = []) {
     const generation = ++this.stateGeneration;
     const workspaceOrder = new Map();
@@ -360,8 +403,12 @@ const XPAxctlTaskbar = {
       const id = String(workspace?.id ?? '');
       if (id && !workspaceOrder.has(id)) workspaceOrder.set(id, index);
     });
+    const { placements, matchedIds } = this.matchNativePlacements(windows, workspaceOrder);
     const external = windows.filter(
-      windowData => windowData?.id !== undefined && !this.isInternalWindow(windowData),
+      windowData =>
+        windowData?.id !== undefined &&
+        !matchedIds.has(String(windowData.id)) &&
+        !this.isInternalWindow(windowData),
     );
     const normalized = await Promise.all(
       external.map(async windowData => {
@@ -377,6 +424,7 @@ const XPAxctlTaskbar = {
           appId,
           groupId,
           workspaceId: String(windowData.workspace_id || ''),
+          workspaceIndex: workspaceOrder.get(String(windowData.workspace_id || '')),
           x: Number(windowData.x) || 0,
           y: Number(windowData.y) || 0,
           appName: application.name || windowData.title || appId || 'Application',
@@ -396,6 +444,7 @@ const XPAxctlTaskbar = {
 
     if (generation !== this.stateGeneration) return;
     this.windows = normalized;
+    window.XPShellSync?.setNativePlacements?.(placements);
     window.XPShellSync?.setExternalWindows(normalized);
   },
 
