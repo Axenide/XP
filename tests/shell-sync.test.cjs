@@ -318,3 +318,44 @@ test('axtml start clicks the Start button and survives same-window focus', async
   assert.equal(menuOpen, true);
   assert.equal(startButtonClicks, 4);
 });
+
+test('a rejected hyprland lookup without Hyprland does not break the Start command', async () => {
+  const listeners = new Map();
+  let menuOpen = false;
+  const window = {
+    axtml: {
+      call(name) {
+        if (name === '__inputDebug') return Promise.resolve(null);
+        return Promise.reject(new Error('hyprland not running'));
+      },
+    },
+    addEventListener(type, listener) { listeners.set(type, listener); },
+    setStartMenuVisible(open) { menuOpen = open; },
+  };
+  const document = {
+    querySelector(selector) {
+      if (selector === '.xp-taskbar') return { getClientRects: () => [{}] };
+      return null;
+    },
+    getElementById(id) {
+      if (id === 'start-button') {
+        return { click() { window.setStartMenuVisible(!menuOpen); } };
+      }
+      return null;
+    },
+    addEventListener() {},
+  };
+  const context = vm.createContext({
+    document,
+    window,
+    XPWindowManager: { windows: [], focusedWindowId: null },
+  });
+  vm.runInContext(readFileSync(require.resolve('../js/shell-sync.js'), 'utf8'), context);
+
+  window.XPShellSync.init();
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+
+  listeners.get('axtmlCommand')({ command: 'start' });
+  assert.equal(menuOpen, true);
+});

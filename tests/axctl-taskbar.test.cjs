@@ -242,6 +242,48 @@ test('application catalog events trigger a fresh list request', () => {
   assert.deepEqual(refreshes, [true]);
 });
 
+test('subscription state is authoritative over canonical event params', async () => {
+  const adapterState = setup();
+  adapterState.adapter.resolveApplication = async identity => ({
+    id: identity.includes('browser') ? 'org.example.browser.desktop' : 'other.desktop',
+    name: identity.includes('browser') ? 'Browser' : 'Other',
+    icon: 'browser-icon',
+  });
+  adapterState.adapter.subscriptionSocketId = 44;
+
+  adapterState.adapter.handleSocketData({
+    id: 44,
+    data: JSON.stringify({
+      method: 'Event.WindowClosed',
+      params: { window_id: '1' },
+      state: {
+        windows: [{
+          id: '2',
+          app_id: 'org.example.browser',
+          title: 'Two',
+          is_focused: true,
+          monitor_id: 'DP-1',
+          pid: 42,
+          width: 800,
+          height: 600,
+        }],
+      },
+    }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(adapterState.updates[0].map(windowData => [
+      windowData.id,
+      windowData.groupId,
+      windowData.appName,
+      windowData.focused,
+    ]))),
+    [['2', 'org.example.browser', 'Browser', true]],
+  );
+});
+
 test('a newer application catalog snapshot supersedes an older request', async () => {
   const adapterState = setup();
   const responses = [];
