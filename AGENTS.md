@@ -53,6 +53,7 @@ npx serve .
 ```
 
 ## NOTES
+- XP integrates axctl over its Unix socket (js/axctl-taskbar.js); `axctl skill`, `axctl docs ...` and `axctl source ...` are available from the installed binary without a checkout or a running daemon
 - base href="/xp/" in index.html assumes /xp/ path
 - Some apps (winamp, allprograms) stubbed as not found
 - WindowManager uses global zIndex for focus stacking
