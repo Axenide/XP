@@ -291,6 +291,30 @@ const XPShellSync = {
     this.publish();
   },
 
+  setNativePlacements(placements) {
+    if (!Array.isArray(placements) || !placements.length) return;
+    let changed = false;
+    for (const placement of placements) {
+      const entry = this.nativeWindows.get(String(placement?.id));
+      if (!entry) continue;
+      if (
+        entry.workspaceIndex !== placement.workspaceIndex ||
+        entry.x !== placement.x ||
+        entry.y !== placement.y
+      ) {
+        changed = true;
+      }
+      entry.workspaceId = placement.workspaceId;
+      entry.workspaceIndex = placement.workspaceIndex;
+      entry.x = placement.x;
+      entry.y = placement.y;
+    }
+    if (changed && this.isAuthority) {
+      this.renderTaskbar();
+      this.publish();
+    }
+  },
+
   publishWindow(windowData) {
     if (!window.__axtmlWindowMode || (!this.channel && !window.axtml)) return;
     const id = String(window.__axtmlWindowId);
@@ -299,6 +323,7 @@ const XPShellSync = {
       id,
       title: windowData.title,
       icon: windowData.icon,
+      appId: window.__axtmlWindowAppId || '',
       groupId: windowData.taskbarGroup,
       source: 'native',
       minimized: windowData.minimized,
@@ -314,6 +339,7 @@ const XPShellSync = {
       id,
       title: spec.title,
       icon: spec.icon,
+      app: spec.app || '',
       groupId: spec.taskbarGroup || spec.icon || spec.app || id,
       source: 'native',
       x: spec.x,
@@ -429,12 +455,24 @@ const XPShellSync = {
       groups.set(key, group);
     };
 
-    (Array.isArray(state.windows) ? state.windows : []).forEach(windowData => {
-      addWindow(windowData, windowData.source || 'internal');
+    const candidates = [
+      ...(Array.isArray(state.windows) ? state.windows : []).map(windowData => ({
+        ...windowData,
+        source: windowData.source || 'internal',
+      })),
+      ...(Array.isArray(state.externalWindows) ? state.externalWindows : [])
+        .filter(windowData => windowData?.groupId)
+        .map(windowData => ({ ...windowData, source: 'external' })),
+    ].sort((first, second) => {
+      const firstWorkspace = first.workspaceIndex ?? Number.POSITIVE_INFINITY;
+      const secondWorkspace = second.workspaceIndex ?? Number.POSITIVE_INFINITY;
+      if (firstWorkspace !== secondWorkspace) return firstWorkspace - secondWorkspace;
+      const firstX = first.x ?? 0;
+      const secondX = second.x ?? 0;
+      if (firstX !== secondX) return firstX - secondX;
+      return (first.y ?? 0) - (second.y ?? 0);
     });
-    (Array.isArray(state.externalWindows) ? state.externalWindows : []).forEach(windowData => {
-      if (windowData?.groupId) addWindow(windowData, 'external');
-    });
+    candidates.forEach(windowData => addWindow(windowData, windowData.source));
 
     groups.forEach(group => this.renderTaskbarGroup(taskbarApps, group));
   },
