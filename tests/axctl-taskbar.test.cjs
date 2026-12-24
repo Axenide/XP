@@ -284,6 +284,30 @@ test('subscription state is authoritative over canonical event params', async ()
   );
 });
 
+test('external windows are ordered by workspace, unknown workspaces last', async () => {
+  const adapterState = setup();
+  adapterState.adapter.resolveApplication = async identity => ({
+    id: `${identity}.desktop`,
+    name: identity,
+    icon: 'app-icon',
+  });
+
+  await adapterState.adapter.updateWindows(
+    [
+      { id: '1', app_id: 'org.example.one', title: 'One', workspace_id: 'ws-1' },
+      { id: '2', app_id: 'org.example.two', title: 'Two', workspace_id: 'ws-2' },
+      { id: '3', app_id: 'org.example.three', title: 'Three', workspace_id: 'ws-1' },
+      { id: '4', app_id: 'org.example.four', title: 'Four', workspace_id: 'ws-unknown' },
+    ],
+    [{ id: 'ws-2' }, { id: 'ws-1' }],
+  );
+
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(adapterState.updates[0].map(windowData => windowData.id))),
+    ['2', '1', '3', '4'],
+  );
+});
+
 test('a newer application catalog snapshot supersedes an older request', async () => {
   const adapterState = setup();
   const responses = [];
