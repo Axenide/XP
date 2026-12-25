@@ -173,6 +173,13 @@ textarea,
 
 .xp-window.maximized {
   padding: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.xp-window.maximized .window-header-bg {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 .xp-window.maximized .window-content {
