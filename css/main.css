@@ -182,6 +182,21 @@ textarea,
   border-top-right-radius: 0;
 }
 
+.xp-window.native-window.maximized {
+  box-shadow: none;
+}
+
+.xp-window.native-window.maximized .window-header {
+  left: 0;
+  right: 0;
+  top: 0;
+}
+
+.xp-window.native-window.maximized .window-content {
+  left: 0;
+  right: 0;
+}
+
 .xp-window.maximized .window-content {
   bottom: 0;
 }
