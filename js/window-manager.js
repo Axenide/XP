@@ -153,7 +153,7 @@ const XPWindowManager = {
     const zIndex = this.nextZIndex++;
 
     const windowEl = document.createElement('div');
-    windowEl.className = `xp-window focused ${role}`;
+    windowEl.className = `xp-window focused ${role}${window.__axtmlWindowMode ? ' native-window' : ''}`;
     windowEl.id = `window-${id}`;
     windowEl.dataset.axWindowId = String(id);
     windowEl.style.cssText = `
